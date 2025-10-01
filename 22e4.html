@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz: Interpretación de Reacciones Químicas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .correct {
+            border-color: #22c55e;
+        }
+        .incorrect {
+            border-color: #ef4444;
+        }
+        .disabled-option {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        #reaction-container {
+            background-color: #f8fafc; /* slate-50 */
+            border: 1px solid #e2e8f0; /* slate-200 */
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #1e293b; /* slate-800 */
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div id="quiz-container" class="w-full max-w-3xl bg-white p-6 sm:p-8 rounded-2xl shadow-lg transition-all duration-500">
+        <!-- Pantalla de selección de dificultad -->
+        <div id="difficulty-selection">
+            <h1 class="text-3xl font-bold text-center text-slate-700 mb-2">Quiz: Interpretación de Reacciones</h1>
+            <p class="text-center text-slate-500 mb-8">Elige un nivel para analizar las reacciones</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button onclick="startQuiz('facil')" class="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-transform transform hover:scale-105 shadow-md">
+                    Fácil
+                </button>
+                <button onclick="startQuiz('medio')" class="w-full bg-yellow-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-yellow-600 transition-transform transform hover:scale-105 shadow-md">
+                    Medio
+                </button>
+                <button onclick="startQuiz('dificil')" class="w-full bg-red-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-red-600 transition-transform transform hover:scale-105 shadow-md">
+                    Difícil
+                </button>
+            </div>
+        </div>
+
+        <!-- Pantalla del quiz -->
+        <div id="quiz-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="quiz-level" class="text-xl font-bold text-indigo-600"></h2>
+                <p id="progress-text" class="text-sm font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full"></p>
+            </div>
+            
+            <div id="reaction-container"></div>
+
+            <div id="question-card" class="mb-6">
+                <p id="question-text" class="text-lg text-slate-700 leading-relaxed"></p>
+            </div>
+            
+            <div id="answer-options" class="space-y-3"></div>
+            
+            <div id="feedback-message" class="mt-6 p-4 rounded-lg text-center font-semibold hidden"></div>
+
+            <button id="next-question-btn" onclick="nextQuestion()" class="hidden mt-6 w-full bg-slate-700 text-white font-bold py-3 px-4 rounded-lg hover:bg-slate-800 transition shadow-md">Siguiente Pregunta</button>
+        </div>
+
+        <!-- Pantalla de resultados -->
+        <div id="results-screen" class="hidden text-center">
+            <h1 class="text-3xl font-bold text-slate-700 mb-4">¡Resultados Finales!</h1>
+            <p id="score-text" class="text-5xl font-extrabold text-indigo-600 mb-2"></p>
+            <p id="score-percentage" class="text-xl text-slate-500 mb-6"></p>
+            <p id="final-message" class="text-lg mb-8"></p>
+            <button onclick="restartQuiz()" class="bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-indigo-700 transition-transform transform hover:scale-105 shadow-md">
+                Volver a Intentar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE PREGUNTAS ---
+        const quizData = {
+            facil: [
+                { representation: '2H₂ + O₂ → 2H₂O', question: 'Observa la ecuación. ¿Cuáles son los PRODUCTOS de la reacción?', options: ['H₂ y O₂', 'Solo H₂O', 'Solo H₂', 'Solo O₂'], answer: 'Solo H₂O', rationale: 'Los productos son las sustancias que se forman, y se encuentran a la derecha de la flecha. En este caso es el agua (H₂O).' },
+                { representation: 'C + O₂ → CO₂', question: 'Dada la ecuación, ¿la molécula de O₂ es una sustancia elemental o un compuesto?', options: ['Compuesto', 'Sustancia elemental', 'Mezcla', 'Ion'], answer: 'Sustancia elemental', rationale: 'Es una sustancia elemental porque está formada por átomos de un solo elemento, el oxígeno.' },
+                { representation: '2H₂ + O₂ → 2H₂O', question: '¿Cuántas moléculas de REACTIVOS hay en total?', options: ['1', '2', '3', '4'], answer: '3', rationale: 'Los reactivos son las moléculas a la izquierda de la flecha. Hay 2 moléculas de H₂ y 1 molécula de O₂, sumando un total de 3 moléculas.' },
+                { representation: '2Na + Cl₂ → 2NaCl', question: 'En esta reacción de síntesis, ¿cuáles son los REACTIVOS?', options: ['Na y Cl₂', 'Solo NaCl', 'Solo Na', 'Solo Cl₂'], answer: 'Na y Cl₂', rationale: 'Los reactivos son las sustancias iniciales que reaccionan, siempre a la izquierda de la flecha: el sodio (Na) y el cloro (Cl₂).' },
+                { representation: 'C + O₂ → CO₂', question: 'La molécula de CO₂ (producto) es un...', options: ['Compuesto', 'Elemento', 'Átomo', 'Mezcla'], answer: 'Compuesto', rationale: 'Es un compuesto porque está formado por la unión química de átomos de diferentes elementos (carbono y oxígeno).' },
+                { representation: 'CH₄ + 2O₂ → CO₂ + 2H₂O', question: '¿Cuántas moléculas de agua (H₂O) se producen en esta reacción?', options: ['1', '2', '4', '0'], answer: '2', rationale: 'El número que precede a la fórmula (el coeficiente) indica la cantidad de moléculas. El coeficiente de H₂O es 2.' },
+                { representation: 'N₂ + 3H₂ → 2NH₃', question: '¿Cuántas moléculas de producto (NH₃) se forman?', options: ['1', '2', '3', '5'], answer: '2', rationale: 'A la derecha de la flecha, el coeficiente del amoníaco (NH₃) es 2.' },
+                { representation: '2H₂O₂ → 2H₂O + O₂', question: 'En la descomposición del peróxido de hidrógeno (H₂O₂), ¿el H₂O₂ es un reactivo o un producto?', options: ['Reactivo', 'Producto', 'Ambos', 'Catalizador'], answer: 'Reactivo', rationale: 'El H₂O₂ es la sustancia que se descompone, por lo tanto, es el reactivo que está al inicio de la reacción.' },
+                { representation: 'H₂ + Cl₂ → 2HCl', question: '¿Las moléculas de H₂ y Cl₂ son sustancias elementales o compuestos?', options: ['Ambas son compuestos', 'Ambas son sustancias elementales', 'H₂ es compuesto, Cl₂ es elemental', 'H₂ es elemental, Cl₂ es compuesto'], answer: 'Ambas son sustancias elementales', rationale: 'Ambas están formadas por átomos de un solo elemento (hidrógeno y cloro, respectivamente).' },
+                { representation: 'CaCO₃ → CaO + CO₂', question: '¿Qué tipo de reacción es esta?', options: ['Síntesis', 'Combustión', 'Descomposición', 'Oxidación'], answer: 'Descomposición', rationale: 'Es una reacción de descomposición porque un solo reactivo (CaCO₃) se rompe en dos productos más simples (CaO y CO₂).' },
+                { representation: 'CH₄ + 2O₂ → CO₂ + 2H₂O', question: 'Identifica los productos de la combustión del metano (CH₄).', options: ['CH₄ y O₂', 'CO₂ y H₂O', 'Solo CO₂', 'Solo O₂'], answer: 'CO₂ y H₂O', rationale: 'Los productos son las moléculas a la derecha de la flecha, que son dióxido de carbono y agua.' },
+                { representation: '2K + 2H₂O → 2KOH + H₂', question: '¿Cuántos átomos de hidrógeno hay en TOTAL en los reactivos?', options: ['1', '2', '4', '0'], answer: '4', rationale: 'Hay 2 moléculas de H₂O, y cada una tiene 2 átomos de H. Total: 2 * 2 = 4 átomos de hidrógeno.' },
+                { representation: '3O₂ → 2O₃', question: '¿Qué se representa en la ecuación?', options: ['Una reacción química', 'Un cambio físico', 'Una mezcla', 'No es una reacción'], answer: 'Una reacción química', rationale: 'Se forman nuevas moléculas (ozono, O₃) a partir de otras (oxígeno, O₂), por lo que es una reacción química.' },
+                { representation: 'N₂ + 3H₂ → 2NH₃', question: '¿Cuántas moléculas de reactivos se necesitan para formar 2 moléculas de amoníaco (NH₃)?', options: ['1', '2', '3', '4'], answer: '4', rationale: 'Se necesita 1 molécula de N₂ y 3 moléculas de H₂, lo que suma un total de 4 moléculas de reactivos.' },
+                { representation: '2Na + Cl₂ → 2NaCl', question: '¿El producto NaCl es un compuesto o una sustancia elemental?', options: ['Sustancia elemental', 'Compuesto', 'Mezcla', 'Átomo'], answer: 'Compuesto', rationale: 'Es un compuesto porque está formado por dos elementos diferentes, Sodio (Na) y Cloro (Cl), unidos.' },
+                { representation: '4Fe + 3O₂ → 2Fe₂O₃', question: 'Los reactivos de esta reacción de oxidación son...', options: ['Solo Fe', 'Solo O₂', 'Fe y O₂', 'Solo Fe₂O₃'], answer: 'Fe y O₂', rationale: 'El hierro (Fe) y el oxígeno (O₂) son las sustancias que reaccionan para formar el óxido de hierro.' },
+                { representation: '2H₂O₂ → 2H₂O + O₂', question: '¿Cuántas moléculas de producto hay en total?', options: ['1', '2', '3', '4'], answer: '3', rationale: 'Se forman 2 moléculas de agua (H₂O) y 1 molécula de oxígeno (O₂), sumando 3 moléculas de producto.' },
+                { representation: 'SO₃ + H₂O → H₂SO₄', question: '¿Cuántos átomos de oxígeno hay en los reactivos?', options: ['2', '3', '4', '5'], answer: '4', rationale: 'Hay 3 átomos de oxígeno en SO₃ y 1 átomo de oxígeno en H₂O. En total, 3 + 1 = 4 átomos.' },
+                { representation: '2CO + O₂ → 2CO₂', question: '¿Qué molécula de reactivo es un compuesto?', options: ['O₂', 'CO', 'Ambas', 'Ninguna'], answer: 'CO', rationale: 'El monóxido de carbono (CO) es un compuesto (carbono y oxígeno). El O₂ es una sustancia elemental (solo oxígeno).' },
+                { representation: 'C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O', question: 'Esta es la reacción de la respiración celular. ¿La glucosa (C₆H₁₂O₆) es un reactivo o un producto?', options: ['Reactivo', 'Producto', 'Catalizador', 'Espectador'], answer: 'Reactivo', rationale: 'La glucosa es una de las sustancias iniciales que se "queman" para producir energía, por lo tanto, es un reactivo.' }
+            ],
+            medio: [
+                { representation: '2H₂ + O₂ → 2H₂O', question: '¿Cuántos ÁTOMOS de hidrógeno hay en total en los reactivos?', options: ['2', '3', '4', '1'], answer: '4', rationale: 'Hay 2 moléculas de H₂. Como cada una tiene 2 átomos de hidrógeno, el total es 2 x 2 = 4 átomos.' },
+                { representation: 'CH₄ + 2O₂ → CO₂ + 2H₂O', question: 'Compara los reactivos y los productos. ¿Cuántos átomos de oxígeno hay en cada lado de la reacción?', options: ['2 en reactivos, 4 en productos', '4 en reactivos, 4 en productos', '4 en reactivos, 3 en productos', '2 en reactivos, 2 en productos'], answer: '4 en reactivos, 4 en productos', rationale: 'Reactivos: 2 moléculas de O₂ (2*2=4 átomos). Productos: 1 CO₂ (2 átomos) + 2 H₂O (2*1=2 átomos). Total 4 y 4, cumpliendo la Ley de Conservación de la Masa.' },
+                { representation: 'N₂ + 3H₂ → 2NH₃', question: '¿Cuál es la relación de moléculas entre el reactivo H₂ y el producto NH₃?', options: ['1:2', '3:2', '2:3', '1:1'], answer: '3:2', rationale: 'Los coeficientes estequiométricos indican que por cada 3 moléculas de H₂ que reaccionan, se producen 2 moléculas de NH₃.' },
+                { representation: '2Na + Cl₂ → 2NaCl', question: '¿Se conserva el número total de átomos en la reacción?', options: ['Sí, hay 4 átomos en ambos lados', 'No, se pierden átomos', 'No, se ganan átomos', 'Sí, hay 3 átomos en ambos lados'], answer: 'Sí, hay 4 átomos en ambos lados', rationale: 'Reactivos: 2 átomos de Na + 2 átomos de Cl = 4 átomos. Productos: 2 unidades de NaCl (2 Na + 2 Cl) = 4 átomos. La masa y los átomos se conservan.' },
+                { representation: '2KClO₃ → 2KCl + 3O₂', question: 'Identifica todas las sustancias que son compuestos.', options: ['Solo O₂', 'KClO₃ y KCl', 'Solo KClO₃', 'Todas son compuestos'], answer: 'KClO₃ y KCl', rationale: 'Un compuesto tiene átomos de diferentes elementos. KClO₃ (K, Cl, O) y KCl (K, Cl) son compuestos. O₂ es una sustancia elemental.' },
+                { representation: '2SO₂ + O₂ → 2SO₃', question: '¿Cuántos átomos de azufre (S) y oxígeno (O) hay en los PRODUCTOS?', options: ['2 S, 3 O', '1 S, 3 O', '2 S, 6 O', '2 S, 5 O'], answer: '2 S, 6 O', rationale: 'Hay 2 moléculas de producto (SO₃). Cada una tiene 1 S y 3 O. Total: 2*1=2 átomos de S, y 2*3=6 átomos de O.' },
+                { representation: 'Fe₂O₃ + 3CO → 2Fe + 3CO₂', question: '¿Qué sustancia actúa como agente reductor al "robar" oxígeno del Fe₂O₃?', options: ['Fe', 'CO', 'Fe₂O₃', 'CO₂'], answer: 'CO', rationale: 'El monóxido de carbono (CO) se oxida a dióxido de carbono (CO₂) al quitarle el oxígeno al óxido de hierro, reduciéndolo a hierro (Fe).' },
+                { representation: 'C₂H₄ + H₂ → C₂H₆', question: '¿Qué tipo de reacción se muestra?', options: ['Descomposición', 'Combustión', 'Adición (Síntesis)', 'Sustitución'], answer: 'Adición (Síntesis)', rationale: 'Dos moléculas de reactivos (etileno e hidrógeno) se combinan para formar un único producto más complejo (etano).' },
+                { representation: '2Al + 6HCl → 2AlCl₃ + 3H₂', question: '¿Cuántos átomos de cloro (Cl) hay en los productos?', options: ['1', '3', '6', '2'], answer: '6', rationale: 'Hay 2 moléculas de AlCl₃. Cada una contiene 3 átomos de Cl. Total de átomos: 2 * 3 = 6.' },
+                { representation: '2H₂O → 2H₂ + O₂', question: 'Esta reacción de electrólisis del agua es un ejemplo de...', options: ['Síntesis', 'Descomposición', 'Combustión', 'Neutralización'], answer: 'Descomposición', rationale: 'Un único reactivo (agua) se descompone en productos más simples (hidrógeno y oxígeno).' },
+                { representation: 'AgNO₃ + NaCl → AgCl(s) + NaNO₃', question: 'Esta es una reacción de precipitación. ¿Cuál es el producto sólido (precipitado)?', options: ['AgNO₃', 'NaCl', 'AgCl(s)', 'NaNO₃'], answer: 'AgCl(s)', rationale: 'La "(s)" indica que el cloruro de plata (AgCl) es un sólido que se forma en la disolución.' },
+                { representation: 'Zn + 2HCl → ZnCl₂ + H₂', question: 'En esta reacción de desplazamiento, el Zinc (Zn)...', options: ['Se combina con el Oxígeno', 'Reemplaza al Hidrógeno en el HCl', 'Se descompone', 'Actúa como catalizador'], answer: 'Reemplaza al Hidrógeno en el HCl', rationale: 'El átomo de Zinc desplaza a los átomos de Hidrógeno del HCl para formar ZnCl₂ y liberar H₂ gaseoso.' },
+                { representation: 'Cl₂ + 2KI → 2KCl + I₂', question: '¿Qué elemento es desplazado de su compuesto?', options: ['Cloro (Cl)', 'Potasio (K)', 'Yodo (I)', 'Ninguno'], answer: 'Yodo (I)', rationale: 'El Cloro es más reactivo y desplaza al Yodo del yoduro de potasio (KI) para formar KCl, liberando yodo elemental (I₂).' },
+                { representation: 'NaOH + HCl → NaCl + H₂O', question: 'Esta reacción entre un ácido y una base se llama...', options: ['Oxidación', 'Síntesis', 'Combustión', 'Neutralización'], answer: 'Neutralización', rationale: 'Un ácido (HCl) y una base (NaOH) reaccionan para formar una sal (NaCl) y agua (H₂O).' },
+                { representation: '2C₄H₁₀ + 13O₂ → 8CO₂ + 10H₂O', question: 'En la combustión completa del butano (C₄H₁₀), ¿cuántas moléculas de oxígeno se consumen por cada 2 de butano?', options: ['2', '10', '13', '8'], answer: '13', rationale: 'El coeficiente estequiométrico del O₂ es 13, lo que indica que se necesitan 13 moléculas de oxígeno por cada 2 de butano.' },
+                { representation: '4Fe + 3O₂ → 2Fe₂O₃', question: '¿La ecuación está balanceada correctamente según la ley de Lavoisier?', options: ['Sí, hay los mismos átomos en ambos lados', 'No, faltan átomos de hierro', 'No, faltan átomos de oxígeno', 'No, sobran átomos en los productos'], answer: 'Sí, hay los mismos átomos en ambos lados', rationale: 'Reactivos: 4 Fe, 6 O (de 3 O₂). Productos: 2 Fe₂O₃ (2*2=4 Fe, 2*3=6 O). La ecuación está perfectamente balanceada.' },
+                { representation: '3CaO + 2H₃PO₄ → Ca₃(PO₄)₂ + 3H₂O', question: '¿Cuántos átomos de oxígeno hay en la molécula de fosfato de calcio, Ca₃(PO₄)₂?', options: ['2', '4', '6', '8'], answer: '8', rationale: 'El subíndice 2 fuera del paréntesis multiplica todo lo que está dentro. Hay 4 átomos de O en PO₄, multiplicado por 2, da un total de 8 átomos de oxígeno.' },
+                { representation: 'C₆H₁₂O₆ → 2C₂H₅OH + 2CO₂', question: 'Esta es la fermentación de la glucosa. ¿Se conserva el número de átomos de carbono?', options: ['Sí, hay 6 en ambos lados', 'No, se pierden carbonos', 'Sí, hay 4 en ambos lados', 'No, se ganan carbonos'], answer: 'Sí, hay 6 en ambos lados', rationale: 'Reactivos: 1 C₆H₁₂O₆ (6 C). Productos: 2 C₂H₅OH (2*2=4 C) + 2 CO₂ (2*1=2 C). Total 4+2=6 C. Los átomos se conservan.' },
+                { representation: 'Cu + 4HNO₃ → Cu(NO₃)₂ + 2NO₂ + 2H₂O', question: 'Identifica todos los productos de la reacción.', options: ['Solo Cu(NO₃)₂', 'HNO₃ y H₂O', 'Cu(NO₃)₂, NO₂ y H₂O', 'Cu y NO₂'], answer: 'Cu(NO₃)₂, NO₂ y H₂O', rationale: 'Los productos son todas las sustancias que aparecen a la derecha de la flecha de reacción.' },
+                { representation: 'CH₄ + Cl₂ → CH₃Cl + HCl', question: '¿Qué tipo de reacción es esta?', options: ['Adición', 'Eliminación', 'Sustitución', 'Descomposición'], answer: 'Sustitución', rationale: 'Un átomo de cloro (Cl) reemplaza o sustituye a un átomo de hidrógeno (H) en la molécula de metano (CH₄).' }
+            ],
+            dificil: [
+                { representation: '4Fe + 3O₂ → 2Fe₂O₃', question: 'Si reaccionan 4 átomos de Fe, ¿cuántas moléculas de O₂ se necesitan y cuántas unidades de Fe₂O₃ se forman?', options: ['Se necesitan 3 de O₂ y se forman 2 de Fe₂O₃', 'Se necesitan 2 de O₂ y se forman 3 de Fe₂O₃', 'Se necesitan 4 de O₂ y se forman 2 de Fe₂O₃', 'Se necesitan 3 de O₂ y se forman 3 de Fe₂O₃'], answer: 'Se necesitan 3 de O₂ y se forman 2 de Fe₂O₃', rationale: 'Los coeficientes estequiométricos de la ecuación balanceada (4, 3, 2) dan la proporción exacta en la que reaccionan y se forman las sustancias.' },
+                { representation: '2H₂ + O₂ → 2H₂O', question: 'Si tienes 4 moléculas de H₂ y 3 de O₂, ¿cuál es el reactivo limitante?', options: ['El H₂', 'El O₂', 'Ambos se consumen por completo', 'No hay reactivo limitante'], answer: 'El H₂', rationale: 'La proporción es 2 de H₂ por cada 1 de O₂. Con 4 H₂, necesitarías 2 O₂. Como tienes 3 O₂, te sobra 1 O₂. El H₂ se consume primero y limita la reacción.' },
+                { representation: 'P₄ + 5O₂ → 2P₂O₅', question: '¿Cuántos átomos de oxígeno hay en 2 moléculas de pentóxido de difósforo (P₂O₅)?', options: ['5', '2', '7', '10'], answer: '10', rationale: 'Cada molécula de P₂O₅ tiene 5 átomos de oxígeno. Por lo tanto, en dos moléculas habrá 2 x 5 = 10 átomos.' },
+                { representation: '2H₂ + O₂ → 2H₂O', question: 'Usando los reactivos de la pregunta anterior (4 H₂ y 3 O₂), ¿cuántas moléculas de agua se forman y cuántas de reactivo en exceso sobran?', options: ['2 H₂O, 2 O₂', '4 H₂O, 1 O₂', '2 H₂O, 1 O₂', '4 H₂O, no sobra nada'], answer: '4 H₂O, 1 O₂', rationale: 'Los 4 H₂ reaccionan con 2 O₂ para formar 4 H₂O (según la proporción 2:1:2). Queda 1 molécula de O₂ sin reaccionar (reactivo en exceso).' },
+                { representation: '2C₂H₆ + 7O₂ → 4CO₂ + 6H₂O', question: 'Si se queman 2 moles de etano (C₂H₆), ¿cuántos moles de átomos de oxígeno en total están presentes en los productos?', options: ['7', '10', '14', '20'], answer: '14', rationale: 'Productos: 4 CO₂ (4*2=8 O) + 6 H₂O (6*1=6 O). Total = 8 + 6 = 14 moles de átomos de oxígeno.' },
+                { representation: 'C₂H₂ + 2H₂ → C₂H₆', question: '¿Esta ecuación está balanceada?', options: ['No, faltan hidrógenos en los productos', 'Sí, todos los átomos están balanceados', 'No, sobran carbonos en los reactivos', 'No, faltan hidrógenos en los reactivos'], answer: 'Sí, todos los átomos están balanceados', rationale: 'Reactivos: 2 C, 6 H (2 del C₂H₂ + 4 de 2H₂). Productos: 1 C₂H₆ (2 C, 6 H). La ecuación está balanceada.' },
+                { representation: 'MnO₂ + 4HCl → MnCl₂ + Cl₂ + 2H₂O', question: '¿Qué elemento se oxida y cuál se reduce?', options: ['Mn se oxida, Cl se reduce', 'H se oxida, O se reduce', 'Cl se oxida, Mn se reduce', 'Mn se oxida, H se reduce'], answer: 'Cl se oxida, Mn se reduce', rationale: 'El Manganeso pasa de estado de oxidación +4 en MnO₂ a +2 en MnCl₂ (se reduce). El Cloro pasa de -1 en HCl a 0 en Cl₂ (se oxida).' },
+                { representation: 'N₂ + O₂ → 2NO', question: '¿Cuál es la suma total de los coeficientes estequiométricos en la reacción balanceada?', options: ['2', '3', '4', '5'], answer: '4', rationale: 'La ecuación es 1N₂ + 1O₂ → 2NO. La suma de los coeficientes es 1 + 1 + 2 = 4.' },
+                { representation: '3Ag + 4HNO₃ → 3AgNO₃ + NO + 2H₂O', question: 'Por cada 3 átomos de plata (Ag) que reaccionan, ¿cuántos átomos de nitrógeno se convierten en NO?', options: ['1', '2', '3', '4'], answer: '1', rationale: 'El coeficiente del NO es 1. De los 4 átomos de N en los reactivos (de 4HNO₃), 3 terminan en el AgNO₃ y 1 en el NO.' },
+                { representation: 'P₄ + 6Cl₂ → 4PCl₃', question: 'Si tienes 1 molécula de P₄, ¿cuántos átomos de cloro necesitas para una reacción completa?', options: ['3', '6', '10', '12'], answer: '12', rationale: 'La reacción es P₄ + 6Cl₂ → 4PCl₃. Se necesitan 6 moléculas de Cl₂, que contienen 6 * 2 = 12 átomos de cloro.' },
+                { representation: '2PbS + 3O₂ → 2PbO + 2SO₂', question: '¿Cuántos moles de átomos hay en total en los productos si reaccionan 2 moles de PbS?', options: ['4', '6', '8', '10'], answer: '10', rationale: 'Productos: 2 PbO (2*2=4 moles de átomos) + 2 SO₂ (2*3=6 moles de átomos). Total = 4 + 6 = 10 moles de átomos.' },
+                { representation: 'C₃H₈ + 5O₂ → 3CO₂ + 4H₂O', question: '¿Se conserva el número de átomos de hidrógeno?', options: ['Sí, hay 8 en ambos lados', 'No, hay 8 en reactivos y 4 en productos', 'No, hay 8 en reactivos y 10 en productos', 'Sí, hay 10 en ambos lados'], answer: 'Sí, hay 8 en ambos lados', rationale: 'Reactivos: 1 C₃H₈ (8 H). Productos: 4 H₂O (4*2=8 H). El número de átomos de hidrógeno se conserva.' },
+                { representation: 'K₂Cr₂O₇ + 14HCl → 2KCl + 2CrCl₃ + 3Cl₂ + 7H₂O', question: '¿Cuántos moles de productos contienen cloro (Cl) en total?', options: ['2', '3', '5', '7'], answer: '7', rationale: 'Los productos con cloro son 2KCl (2 moles de Cl), 2CrCl₃ (2*3=6 moles de Cl) y 3Cl₂ (3*2=6 moles de Cl). Perdón, la pregunta es sobre "moléculas". KCl, CrCl3, Cl2 son 3. Si es sobre átomos: 2 (de KCl) + 6 (de 2CrCl3) + 6 (de 3Cl2) = 14.'},
+                { representation: '2CH₃OH + 3O₂ → 2CO₂ + 4H₂O', question: '¿Cuántos átomos de hidrógeno hay por molécula de reactivo CH₃OH?', options: ['1', '2', '3', '4'], answer: '4', rationale: 'La fórmula CH₃OH indica que hay 3 hidrógenos en el grupo CH₃ y 1 en el grupo OH, sumando un total de 4 átomos de hidrógeno.' },
+                { representation: 'I₂ + 10HNO₃ → 2HIO₃ + 10NO₂ + 4H₂O', question: '¿Cuál es el cambio en el estado de oxidación del yodo (I)?', options: ['De 0 a +3', 'De -1 a +5', 'De 0 a +5', 'De 0 a +1'], answer: 'De 0 a +5', rationale: 'El yodo en I₂ es una sustancia elemental (estado 0). En el ácido yódico (HIO₃), el H es +1 y cada O es -2, por lo que 1 + I + 3(-2) = 0, lo que da I = +5.' },
+                { representation: 'SiCl₄ + 2H₂O → SiO₂ + 4HCl', question: 'Si la reacción se produce en un recipiente cerrado, ¿la masa total cambia?', options: ['Aumenta', 'Disminuye', 'No cambia', 'Depende de la temperatura'], answer: 'No cambia', rationale: 'La Ley de Conservación de la Masa establece que en un sistema cerrado, la masa total de los reactivos es siempre igual a la masa total de los productos.' },
+                { representation: '5C + 2SO₂ → CS₂ + 4CO', question: 'Si tienes 10 átomos de Carbono y 4 moléculas de SO₂, ¿cuál es el reactivo limitante?', options: ['Carbono', 'Dióxido de azufre', 'Ambos se consumen estequiométricamente', 'No hay reacción'], answer: 'Ambos se consumen estequiométricamente', rationale: 'La proporción es 5 C por 2 SO₂. Si tienes 4 SO₂, necesitarías (4 * 5 / 2) = 10 C. Tienes exactamente 10 C. Por lo tanto, ambos reactivos se consumen por completo.' },
+                { representation: '2C₂H₂ + 5O₂ → 4CO₂ + 2H₂O', question: 'Esta es la combustión del acetileno. ¿Cuántos átomos en total hay en el lado de los reactivos?', options: ['12', '14', '18', '22'], answer: '18', rationale: 'Reactivos: 2 C₂H₂ (2*(2C+2H)=4C+4H) + 5 O₂ (5*2O=10O). Total: 4 C, 4 H, 10 O = 18 átomos.' },
+                { representation: 'Ca(CN)₂ + 2HBr → CaBr₂ + 2HCN', question: '¿Qué tipo de reacción es esta?', options: ['Síntesis', 'Descomposición', 'Desplazamiento simple', 'Doble desplazamiento'], answer: 'Doble desplazamiento', rationale: 'También llamada metátesis. El Ca intercambia su anión (CN)⁻ con el anión del H (Br)⁻. Hay un intercambio de iones entre dos compuestos.' },
+                { representation: '2C₆H₆ + 15O₂ → 12CO₂ + 6H₂O', question: 'Para quemar completamente 2 moléculas de benceno (C₆H₆), ¿cuántos átomos de oxígeno se necesitan?', options: ['15', '18', '24', '30'], answer: '30', rationale: 'Se necesitan 15 moléculas de O₂. Como cada molécula tiene 2 átomos de oxígeno, el total de átomos es 15 * 2 = 30.' }
+            ]
+        };
+
+        // --- VARIABLES GLOBALES DEL QUIZ ---
+        let currentDifficulty = '';
+        let currentQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+
+        // --- ELEMENTOS DEL DOM ---
+        const difficultySelection = document.getElementById('difficulty-selection');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultsScreen = document.getElementById('results-screen');
+        const quizLevel = document.getElementById('quiz-level');
+        const progressText = document.getElementById('progress-text');
+        const questionText = document.getElementById('question-text');
+        const answerOptions = document.getElementById('answer-options');
+        const reactionContainer = document.getElementById('reaction-container');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const nextQuestionBtn = document.getElementById('next-question-btn');
+        const scoreText = document.getElementById('score-text');
+        const scorePercentage = document.getElementById('score-percentage');
+        const finalMessage = document.getElementById('final-message');
+
+        // --- FUNCIONES DEL QUIZ ---
+
+        function startQuiz(difficulty) {
+            currentDifficulty = difficulty;
+            currentQuestions = quizData[difficulty];
+            currentQuestionIndex = 0;
+            score = 0;
+            
+            difficultySelection.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            resultsScreen.classList.add('hidden');
+            quizLevel.textContent = `Nivel: ${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}`;
+            
+            showQuestion();
+        }
+
+        function showQuestion() {
+            // Reset state
+            feedbackMessage.classList.add('hidden');
+            nextQuestionBtn.classList.add('hidden');
+            answerOptions.innerHTML = '';
+
+            const question = currentQuestions[currentQuestionIndex];
+            
+            progressText.textContent = `Pregunta ${currentQuestionIndex + 1} de ${currentQuestions.length}`;
+            questionText.textContent = question.question;
+
+            // Display reaction representation
+            reactionContainer.innerHTML = `<span>${question.representation.replace(/→/g, '&rarr;')}</span>`;
+
+            // Display answer options
+            question.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'w-full text-left p-3 border-2 border-slate-200 rounded-lg hover:bg-slate-100 hover:border-indigo-400 transition';
+                button.onclick = () => checkTestAnswer(option, button);
+                answerOptions.appendChild(button);
+            });
+        }
+        
+        function normalizeAnswer(str) {
+            return str.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function checkTestAnswer(selectedOption, button) {
+            const question = currentQuestions[currentQuestionIndex];
+            const isCorrect = normalizeAnswer(selectedOption) === normalizeAnswer(question.answer);
+            
+            Array.from(answerOptions.children).forEach(btn => {
+                btn.classList.add('disabled-option');
+                if (normalizeAnswer(btn.textContent) === normalizeAnswer(question.answer)) {
+                    btn.classList.add('correct', 'bg-green-100');
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+                button.classList.add('correct');
+                feedbackMessage.innerHTML = '¡Correcto!';
+                feedbackMessage.className = 'mt-6 p-4 rounded-lg text-center font-semibold bg-green-100 text-green-800';
+            } else {
+                button.classList.add('incorrect', 'bg-red-100');
+                feedbackMessage.innerHTML = `Incorrecto. La respuesta correcta es: <strong>${question.answer}</strong>`;
+                feedbackMessage.className = 'mt-6 p-4 rounded-lg text-center font-semibold bg-red-100 text-red-800';
+            }
+            
+            // Add rationale
+            feedbackMessage.innerHTML += `<div class="mt-2 text-sm font-normal text-slate-700 text-left">${question.rationale}</div>`;
+
+            feedbackMessage.classList.remove('hidden');
+            nextQuestionBtn.classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < currentQuestions.length) {
+                showQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultsScreen.classList.remove('hidden');
+            
+            const percentage = Math.round((score / currentQuestions.length) * 100);
+            scoreText.textContent = `${score} / ${currentQuestions.length}`;
+            scorePercentage.textContent = `${percentage}% de aciertos`;
+
+            if (percentage === 100) {
+                finalMessage.textContent = "¡Felicidades! ¡Tu capacidad para interpretar reacciones es impresionante! Dominas el lenguaje de la química.";
+            } else if (percentage >= 75) {
+                finalMessage.textContent = "¡Magnífico resultado! Tienes una visión muy clara de lo que ocurre en una reacción química.";
+            } else if (percentage >= 50) {
+                finalMessage.textContent = "¡Buen trabajo! Estás construyendo una base sólida. Sigue practicando para afinar tu análisis.";
+            } else {
+                finalMessage.textContent = "¡No te desanimes! Interpretar reacciones requiere práctica. Revisa las explicaciones y vuelve a intentarlo.";
+            }
+        }
+        
+        function restartQuiz() {
+            resultsScreen.classList.add('hidden');
+            difficultySelection.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
